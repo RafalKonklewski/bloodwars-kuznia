@@ -1,0 +1,6 @@
+{
+  "name": "bloodwars-kuznia",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": { "test": "node --test tests/engine.test.cjs", "start": "node serve.cjs" }
+}

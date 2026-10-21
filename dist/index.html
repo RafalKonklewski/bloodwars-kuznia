@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111615">
+  <meta name="description" content="Wklej zbrojownię BloodWars i odkryj możliwe łączenia. Kalkulator par, planer celu i lista brakujących składników dla Morii R21.">
+  <title>Kuźnia — planer łączeń BloodWars</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="data.js"></script><script defer src="engine.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Przejdź do treści</a>
+  <aside class="sidebar">
+    <a class="brand" href="#odkrywaj" aria-label="Kuźnia — strona główna"><span class="brand-symbol">K<span>✦</span></span><span>KUŹNIA<small>BLOODWARS COMPANION</small></span></a>
+    <div class="server"><span class="status-dot"></span><div>Moria <strong>R21</strong><small>Warsztat łączenia przedmiotów</small></div><span class="server-mark">21</span></div>
+    <div class="nav-label">TWÓJ WARSZTAT</div>
+    <nav id="navigation" aria-label="Nawigacja główna"></nav>
+    <div class="side-note"><span class="side-note-icon">✧</span><strong>Zaplanuj. Porównaj. Połącz.</strong><p>Sprawdź każdą drogę, zanim zużyjesz swój pierwszy kamień.</p></div>
+    <footer class="sidebar-footer"><span class="status-dot"></span> Dane zapisane w tej przeglądarce<button id="about-button" class="text-button">Zasady i źródła ↗</button><span class="version">KUŹNIA / WERSJA 1.0</span></footer>
+  </aside>
+  <div class="workspace">
+    <header class="topbar"><div id="breadcrumb">Warsztat <span>/</span> Odkrywaj łączenia</div><div class="topbar-actions"><span class="local-label"><span class="status-dot"></span> Lokalna zbrojownia</span><button id="import-top" class="button primary small"><span>＋</span> Wklej zbrojownię</button></div></header>
+    <main id="main" tabindex="-1"></main>
+    <footer class="page-footer"><span>Niezależne narzędzie dla graczy BloodWars.</span><span>Przedmioty zostają u Ciebie. Obliczenia działają w przeglądarce.</span></footer>
+  </div>
+  <dialog id="import-dialog" class="modal import-modal" aria-labelledby="import-title"><div class="dialog-heading"><div><p class="eyebrow">TWOJE PRZEDMIOTY, NOWE MOŻLIWOŚCI</p><h2 id="import-title">Wklej swoją zbrojownię</h2></div><button class="icon-button close-dialog" aria-label="Zamknij">✕</button></div><p class="muted">Skopiuj listę z gry razem z nazwami półek i przyciskami. Możesz też wpisać po jednym przedmiocie w wierszu.</p><label class="sr-only" for="inventory-input">Zawartość zbrojowni</label><textarea id="inventory-input" spellcheck="false" placeholder="Półka 20&#10;Kuloodporna Czapka Prekognicji (+1)&#10;SPRZEDAJ&#10;Dobry Elegancki Kapelusz Pasterza&#10;SPRZEDAJ"></textarea><div class="import-options"><label><input id="append-import" type="checkbox"> Dodaj do obecnej listy</label><label class="file-label">Wczytaj plik .txt<input id="text-file" type="file" accept=".txt,text/plain"></label></div><div id="import-preview" aria-live="polite"></div><div class="dialog-actions"><button id="analyze-import" class="button secondary">Sprawdź tekst</button><button id="confirm-import" class="button primary">Importuj przedmioty <span>↗</span></button></div><p class="fine-print">Import zastępuje obecną listę, chyba że wybierzesz dodawanie. Puste wiersze i przyciski gry są pomijane. Nierozpoznane nazwy zobaczysz przed zapisem.</p></dialog>
+  <dialog id="detail-dialog" class="modal detail-modal" aria-labelledby="detail-title"></dialog>
+  <dialog id="about-dialog" class="modal" aria-labelledby="about-title"><div class="dialog-heading"><h2 id="about-title">Zasady warsztatu</h2><button class="icon-button close-dialog" aria-label="Zamknij">✕</button></div><div class="prose"><p>Kuźnia korzysta z tabel łączeń <strong>Moria R21</strong> zapisanych w projekcie 20–21 października 2026. Inne serwery mogą mieć inne receptury.</p><p>Bazy, prefiksy i sufiksy są liczone niezależnie. Brak afiksu u jednego składnika usuwa go z wyniku. Przy tej samej bazie poziom wynosi minimum poziomów wejściowych +1; przy różnych bazach — minimum. Legendarne można łączyć z legendarnymi. Dwa przedmioty Doskonałe +5 oraz przedmioty epickie i starożytne są wyłączone z planowania Studni Dusz.</p><p>Każdy egzemplarz może wystąpić w recepturze tylko raz. Ochrona przedmiotu wyklucza go z odkrywania i planowania. Różne karty przedstawiają alternatywne plany i mogą wymagać tych samych składników.</p><p>Planer szuka wszystkich układów drzew do wybranej liczby składników, w granicach 7 sekund i 75 000 stanów. Zawsze podaje, czy przeszukanie ukończono. Pokazuje do 120 wariantów z każdej grupy, zachowując jeden reprezentatywny przebieg dla tego samego zestawu składników, afiksów i poziomu.</p><p>Tryb zakupowy sprawdza <strong>jeden dokupiony przedmiot dodawany w ostatnim łączeniu</strong>. Wcześniejsze łączenia korzystają z Twojej zbrojowni. Inne położenia zakupu i plany z wieloma zakupami nie są przeszukiwane.</p><p>Jedno łączenie zużywa jeden kamień przemiany. Koszt many i nanitów oraz ceny aukcyjne nie są wyliczane. Brakujący przedmiot oznacza pasującą recepturę, nie ofertę na aukcji.</p><p>Tabele: <a href="https://sanguis.app/spawarka-itemow" target="_blank" rel="noreferrer">Sanguis — spawarka przedmiotów ↗</a>. Reguły: <a href="https://wiki.bloodwars.pl/index.php?title=Studnia_Dusz" target="_blank" rel="noreferrer">BWpedia — Studnia Dusz ↗</a>. Szczegóły przedmiotów: <a href="https://r21.bloodwars.pl/test_items.php" target="_blank" rel="noreferrer">tester R21 ↗</a>. To narzędzie fanowskie; nie jest powiązane z BWTeam.</p><p>Lista przedmiotów, ochrona i zapisane plany są przechowywane w localStorage tej przeglądarki. Wyeksportuj kopię przed czyszczeniem danych przeglądarki. Aplikacja nie łączy się z Twoim kontem w grze.</p></div></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

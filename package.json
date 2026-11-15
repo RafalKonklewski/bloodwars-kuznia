@@ -1,6 +1,12 @@
 {
   "name": "bloodwars-kuznia",
   "private": true,
-  "version": "1.0.0",
-  "scripts": { "test": "node --test tests/engine.test.cjs", "start": "node serve.cjs" }
+  "version": "1.8.0",
+  "scripts": {
+    "test": "node --test tests/engine.test.cjs tests/kernels.test.cjs",
+    "start": "node serve.cjs",
+    "build:wasm": "node wasm/build.cjs",
+    "test:rust": "cargo test --release --manifest-path wasm/Cargo.toml",
+    "replay:wasm": "cargo run --release --manifest-path wasm/Cargo.toml --example replay --"
+  }
 }

@@ -1,10 +1,14 @@
 # Kuźnia — planer łączeń BloodWars
 
-Aplikacja przeglądarkowa po polsku, korzystająca z macierzy Morii R21 znajdujących się w tym projekcie. Bez zależności npm i bez połączenia z kontem w grze. Zbrojownia, ochrona i zapisane plany są przechowywane w localStorage; można eksportować i przywracać kopie JSON.
+Aplikacja przeglądarkowa po polsku, korzystająca z macierzy Morii R21 znajdujących się w tym projekcie. Bez zależności npm i bez połączenia z kontem w grze. Zbrojownia, ochrona i zapisane plany są przechowywane w localStorage; można eksportować i przywracać kopie JSON. Planer jest napisany w Rust i działa w przeglądarce jako WebAssembly.
 
 ## Uruchomienie
 
-W tym katalogu uruchom `npm start` i otwórz http://127.0.0.1:4173. Potrzebny jest Node.js. Można również otworzyć `dist/index.html` bez serwera; wówczas planer (moduł WebAssembly wbudowany w `dist/kernels-bin.js`) liczy w głównym wątku i może na kilka sekund zatrzymać interfejs. Serwer uruchamia planer w Web Workerze. Planer jest napisany w Rust i wymaga przeglądarki z WebAssembly (każda współczesna).
+W tym katalogu uruchom `npm start` i otwórz http://127.0.0.1:4173. Potrzebny jest tylko Node.js; skompilowany planer (`dist/kernels.wasm`) jest w repozytorium. Inny port: zmienna `PORT`.
+
+Można również otworzyć `dist/index.html` bez serwera. Planer wczytuje się wtedy z `dist/kernels-bin.js` (te same bajty w base64, bo `fetch` nie czyta plików z dysku), liczy w głównym wątku i może na kilka sekund zatrzymać interfejs. Z serwera planer działa w Web Workerach, także równolegle.
+
+Potrzebna jest przeglądarka z WebAssembly (każda współczesna); bez niego planer pokazuje komunikat o błędzie.
 
 ## Możliwości
 
@@ -22,78 +26,69 @@ Reguły poziomów i utraty afiksów: [BWpedia — Studnia Dusz](https://wiki.blo
 
 Obsługiwane są zwykłe, dobre i doskonałe przedmioty oraz ich legendarne odpowiedniki. Planer pomija epickie, starożytne i pary dwóch przedmiotów Doskonałych +5. Liczba kamieni przemiany równa się liczbie łączeń. Ceny i ilości pochodzą z wklejonych ofert. Koszt many i nanitów podaje gra.
 
-Plany z własnych przedmiotów planer składa od zbrojowni: buduje wyniki, które da się faktycznie wykonać z osobnych egzemplarzy, i zwiększa liczbę składników o jeden, aż trafi w cel. Zostawia tylko wyniki, z których cel jest jeszcze osiągalny w danym limicie; ocenia to tabelą osiągalności liczoną łącznie dla bazy, prefiksu, sufiksu i poziomu. Dlatego pierwszy znaleziony plan jest najkrótszy, a brak planu jest dowodem, o ile obliczenia nie trafiły na limit. Gdy dokładne szukanie nie zdąży (duże kategorie, plany na 8+ łączeń), drugi etap szuka węższą wiązką: dla każdego wyniku pośredniego zachowuje tylko kilka sposobów jego wykonania. Znajduje wtedy długie plany w ułamku czasu, ale nie dowodzi, że krótszego nie ma; aplikacja podaje, do ilu łączeń krótszy plan wykluczono. Jeśli po znalezieniu planu zostaje czas, dokładne szukanie sprawdza plany krótsze od niego. W dużych kategoriach (ok. 100 przedmiotów) granicą jest pamięć, nie czas: liczba wyników pośrednich rośnie mniej więcej stukrotnie z każdym łączeniem (w klacie z listy R21: 13,5 tys. przy 7 łączeniach, 1,26 mln przy 8). Limit 1 i 5 minut pozwala dokładnie sprawdzić do 8 łączeń, 15 s do 7. Dłuższe plany planer znajduje, ale nie dowodzi, że są najkrótsze. Osobno liczy szybkie oszacowanie z limitem sztuk: dwanaście przedmiotów z najmocniejszym prefiksem lub sufiksem wolno użyć tylko raz, pozostałe dowolnie, a bazę i poziom pomija. Jeśli nawet wtedy cel jest nieosiągalny w limicie łączeń, aplikacja podaje to jako dowód, że się nie da; gdy oszacowanie równa się długości znalezionego planu, plan jest najkrótszy. Szukanie od celu wstecz zostało jako rezerwa dla bardzo długich drabinek oraz dla planów z zakupami. Silnik grupuje identyczne sztuki, a każdy gotowy plan wskazuje osobne egzemplarze. Porównanie podobieństwa opiera się na pozycjach w tabelach i poziomie. Przy limicie czasu lub liczby stanów lista wyników może być częściowa. Różne zapisane plany to alternatywy i mogą wykorzystywać te same sztuki.
+## Jak działa planer
 
-### Długie plany (od wersji 1.4)
+Planer ma kilka etapów, które dzielą między siebie wybrany limit czasu. Każdy plan używa osobnych egzemplarzy (identyczne sztuki są grupowane) i jest sprawdzany na tabelach R21. Różne zapisane plany to alternatywy i mogą wykorzystywać te same sztuki.
 
-Tabele R21 działają jak drabinka: dwa sąsiednie afiksy dają afiks o jeden wyższy, więc wysokie wartości ze słabych przedmiotów wymagają liczby składników rosnącej jak ciąg Fibonacciego (kilkadziesiąt i więcej). Dokładne szukanie od zbrojowni przestaje się wtedy mieścić w pamięci, dlatego planer ma dodatkowy etap „Składam długi plan od celu” (do wersji 1.7 `dist/builder.js`, od 1.8 tylko `wasm/src/long.rs`):
+1. **Szybki przebieg.** Wszystkie drzewa do 4–5 sztuk oraz zakup dodany jako ostatnie łączenie. Daje pierwszy podgląd i najbliższe wyniki.
+2. **Dokładne szukanie od zbrojowni.** Buduje wyniki, które da się faktycznie wykonać z osobnych egzemplarzy, i zwiększa liczbę składników o jeden, aż trafi w cel. Zostawia tylko wyniki, z których cel jest jeszcze osiągalny w danym limicie; ocenia to tabelą osiągalności (relaksacją, w której każdą sztukę wolno użyć wielokrotnie) liczoną łącznie dla bazy, prefiksu, sufiksu i poziomu. Dlatego pierwszy znaleziony plan jest najkrótszy, a brak planu jest dowodem, o ile obliczenia nie trafiły na limit. Na starcie dostaje 25% czasu.
+3. **Długi plan od celu.** Tabele R21 działają jak drabinka: dwa sąsiednie afiksy dają afiks o jeden wyższy, więc wysokie wartości ze słabych przedmiotów wymagają liczby składników rosnącej jak ciąg Fibonacciego (kilkadziesiąt i więcej). Dokładne szukanie przestaje się wtedy mieścić w pamięci, więc do 55% czasu planer składa plan od celu:
+   - osie, o które cel nie pyta, są pomijane (przy celu „prefiks + sufiks” typ to tylko para prefiks, sufiks);
+   - tabela relaksacji z wolnych sztuk wycenia każdy typ, cel dzielony jest na dwie części według niej, najpierw powstaje droższa część i jej sztuki są rezerwowane, a druga część może kosztować do czterech razy więcej niż jej oszacowanie; przebiegi są krótkie i jest ich dużo, każdy z innym ziarnem;
+   - naprawa: każde poddrzewo do 12 sztuk jest rozwiązywane dokładnie z wolnych sztuk i własnych, dla dowolnego wyniku, przy którym cały plan nadal trafia w cel; gdy cały plan mieści się w tym limicie i krótszego nie ma, plan jest udowodnienie najkrótszy;
+   - przebudowy: losowe poddrzewo najlepszego planu (do połowy planu) jest składane od nowa z celem wyliczonym z rodzica i rodzeństwa; przyjmowane są części krótsze albo równe.
+4. **Wąska wiązka.** Dokładne szukanie, które dla każdego wyniku pośredniego zachowuje tylko kilka sposobów jego wykonania (do 80% czasu). Znajduje plany na 8+ łączeń w ułamku czasu, ale nie dowodzi, że krótszego nie ma.
+5. **Dowody.** Szybkie oszacowanie z limitem sztuk: dwanaście przedmiotów z najmocniejszym prefiksem lub sufiksem wolno użyć tylko raz, pozostałe dowolnie, a bazę i poziom pomija. Jeśli nawet wtedy cel jest nieosiągalny, to dowód, że się nie da; gdy oszacowanie równa się długości znalezionego planu, plan jest najkrótszy. Resztę czasu (do 90%) dostaje dokładne szukanie planów krótszych od najlepszego znanego. Szukanie od celu wstecz jest rezerwą dla bardzo długich drabinek, gdy nic innego nie znalazło planu.
+6. **Inne kombinacje, zakupy, podobne wyniki.** Najkrótszy plan bez każdego z najmocniejszych typów składników; plany z zakupami (szukanie od celu z ofertami albo katalogiem, najmniej zakupów i najtańszy koszyk); gdy celu nie ma, najbliższe osiągalne wyniki.
 
-1. Osie, o które cel nie pyta, są pomijane: przy celu „prefiks + sufiks” bez poziomu typ to tylko para (prefiks, sufiks), czyli kilkaset wartości zamiast kilku tysięcy.
-2. Tabela relaksacji (każdą wolną sztukę wolno użyć wielokrotnie) daje najmniejszą liczbę składników dla każdego typu z tego, co jeszcze leży w zbrojowni.
-3. Cel dzielony jest na dwie części według tej tabeli. Najpierw powstaje droższa część, a jej sztuki są rezerwowane. Tabela jest liczona od nowa na pozostałych sztukach i druga część jest dobierana do tego, co faktycznie powstało.
-4. Ślepa uliczka cofa ostatni wybór; kolejne próby z losowym zaburzeniem szukają innych gałęzi i krótszych planów.
+Przy limitach od 30 min główny wątek po etapach dokładnych przeznacza resztę czasu na kolejne przebiegi długiego planu. Aplikacja zawsze podaje, do ilu łączeń krótszy plan wykluczono.
 
-Każdy plan jest sprawdzany na tabelach R21 i używa osobnych egzemplarzy. Ten etap nie dowodzi, że plan jest najkrótszy; resztę czasu dostaje dokładne szukanie krótszego planu, a aplikacja podaje, do ilu łączeń krótszy plan wykluczono. Na losowej zbrojowni 120 nakryć głowy z afiksami 0–6 plan „prefiks 13 + sufiks 13” (62 łączenia) powstaje w limicie 2 s.
+W dużych kategoriach (ok. 100 przedmiotów) granicą dokładnego szukania jest pamięć, nie czas: liczba wyników pośrednich rośnie mniej więcej stukrotnie z każdym łączeniem (w klacie z listy R21: 13,5 tys. przy 7 łączeniach, 1,26 mln przy 8). Limit 1 i 5 minut pozwala dokładnie sprawdzić do 8 łączeń, 15 s do 7. Dłuższe plany planer znajduje, ale nie dowodzi, że są najkrótsze. Porównanie podobieństwa opiera się na pozycjach w tabelach i poziomie. Przy limicie czasu lub liczby stanów lista wyników może być częściowa.
 
-### Równoległe szukanie (od wersji 1.5)
+Pomiar (Node, jeden wątek, 105 klat z testów):
 
-Główny wątek (`dist/worker.js`) wykonuje pełny planer. Pozostałe wątki (`dist/helper.js`) uruchamiają restarty budowy od celu, każdy z innymi ziarnami losowania, i od razu wysyłają każdy krótszy plan. Najlepsza długość planu jest wspólna dla wszystkich wątków (`SharedArrayBuffer`; `serve.cjs` wysyła w tym celu nagłówki COOP/COEP), więc każdy szuka tylko planów krótszych od najlepszego znanego. Postęp pokazuje najlepszy dotąd plan. Gdy główny wątek udowodni, że plan jest najkrótszy albo że celu nie da się osiągnąć, pozostałe wątki kończą pracę. Przy limitach od 30 min główny wątek po etapach dokładnych również przeznacza resztę czasu na restarty. Dokładne szukanie w głównym wątku również korzysta z tej długości: szuka tylko planów krótszych od najlepszego znanego (przy pierwszym przejściu także równie krótkich, żeby mieć własne warianty) i kończy, gdy wykluczy wszystkie krótsze. Dowód, że krótszego planu nie ma, obejmuje więc także plan znaleziony przez wątek pomocniczy. Druga komórka wspólnej pamięci przechowuje najmniejszą liczbę składników, jaką plan może jeszcze mieć; wątki pomocnicze kończą pracę, gdy zrówna się z najlepszym planem. Bez izolacji strony (np. inny hosting) wątki działają niezależnie, a wyniki są łączone na końcu. Otwarcie `index.html` bez serwera liczy w jednym wątku.
-
-### Jądra w Rust/WebAssembly (od wersji 1.6)
-
-Profil trudnych celów pokazał, że większość czasu dokładnego szukania zajmują dwie pętle liczbowe: tabela relaksacji (`closure`) i odległości do celu (`awayTable`). Obie mają limit czasu, więc to one wyznaczają, do ilu łączeń planer zdąży wykluczyć krótszy plan. Te dwie funkcje są przepisane w Rust (`wasm/src/core.rs`) i kompilowane do `dist/kernels.wasm`. Od wersji 1.8 w Rust jest cały planer (zob. niżej).
-
-- `dist/worker.js` ładuje `kernels.wasm` przez `dist/kernels.js`.
-- Wyniki są identyczne co do bajtu, łącznie z kolejnością wpisów tabeli. Sprawdzono to na 628 tabelach `closure` i 248 tabelach `awayTable` nagranych podczas pełnego `npm test` i trudnych celów. Natywnie Rust jest ok. 3,8× szybszy w `closure` i 4,5× w `awayTable`. W przeglądarce należy oczekiwać nieco mniej.
-- Budowa: `rustup target add wasm32-unknown-unknown`, potem `npm run build:wasm`. Szczegóły w `wasm/README.md`.
-
-### Długie plany w Rust (od wersji 1.7)
-
-Gdy działa `dist/kernels.wasm` w wersji 1.7 lub nowszej, długie plany liczy Rust (`wasm/src/long.rs`, eksport `kz_long`). Zastępuje on etap „Składam długi plan od celu” w głównym wątku i w wątkach pomocniczych:
-
-1. Budowa od celu jak w `builder.js`, ale druga połowa podziału może kosztować do czterech razy więcej niż jej oszacowanie. Wcześniej limit wynosił dwa razy i większość prób kończyła się ślepą uliczką, bo pierwsza połowa zabierała drugiej rzadkie sztuki. Przebiegi są krótkie i jest ich dużo, każdy z innym ziarnem.
-2. Naprawa każdego planu: każde poddrzewo do 12 sztuk jest rozwiązywane dokładnie z wolnych sztuk i własnych, dla dowolnego wyniku, przy którym cały plan nadal trafia w cel. Krótsze poddrzewo zastępuje stare. Gdy cały plan mieści się w tym limicie i krótszego nie ma, plan jest udowodnienie najkrótszy.
-3. Przebudowy części najlepszego planu: losowe poddrzewo (do połowy planu) jest składane od nowa przez builder z celem wyliczonym z rodzica i rodzeństwa. Przyjmowane są części krótsze albo równe, co pozwala przechodzić po planach tej samej długości.
-
-Z Rust etap budowy dostaje 55% czasu, dokładne szukanie na starcie 25% zamiast 40%, a wąska wiązka (etap „deep”) kończy się na 80% czasu, żeby zostało miejsce na dowód. Od wersji 1.8 nie ma już wersji bez Rust (zob. niżej).
-
-Pomiar (natywnie, ten sam kod co w WASM, jeden wątek):
-
-| Cel | 1.6 | 1.7 |
+| Cel | Limit | Wynik |
 |---|---|---|
-| 105 klat z testów, prefiks 15 + sufiks 16, 2 s | 38 sztuk | 22 sztuki |
-| to samo, 15 s | 38 sztuk | 18 sztuk |
-| 120 losowych nakryć głowy (afiksy 0–6), 13 + 13, 15 s | 80 sztuk | 73 sztuki |
-| 105 klat, baza 5 + 15 + 15, 15 s | 10 (najkrótszy) | 10 (najkrótszy) |
+| prefiks 15 + sufiks 16 | 2 s | 22 sztuki, krótsze wykluczone do 13 łączeń |
+| prefiks 15 + sufiks 16 | 15 s | 18 sztuk, krótsze wykluczone do 13 łączeń |
+| baza 5 + prefiks 15 + sufiks 15 | 15 s | 10 sztuk, potwierdzony najkrótszy (11,6 s) |
 
-Dolne ograniczenie dla pierwszego celu wynosi 15 sztuk, więc plan na 18 może nie być najkrótszy. Ten etap nadal nie dowodzi optymalności poza przypadkiem z punktu 2.
+Dolne ograniczenie dla pierwszego celu wynosi 15 sztuk, więc plan na 18 może nie być najkrótszy.
 
-### Cały planer w Rust (od wersji 1.8)
+### Równoległe szukanie
 
-Cały planer działa w Rust skompilowanym do WebAssembly. W JavaScripcie zostały interfejs, parser zbrojowni i ofert, odmiana nazw, odkrywanie łączeń w zakładce „Odkrywaj łączenia” (`Forge.directPairs`, `Forge.explore`) oraz cienka warstwa przekazująca dane.
+Główny wątek (`dist/worker.js`) wykonuje pełny planer. Pozostałe wątki (`dist/helper.js`) uruchamiają długie plany od celu, każdy z innymi ziarnami losowania, i od razu wysyłają każdy krótszy plan. Najlepsza długość planu jest wspólna dla wszystkich wątków (`SharedArrayBuffer`; `serve.cjs` wysyła w tym celu nagłówki COOP/COEP), więc każdy szuka tylko planów krótszych od najlepszego znanego. Dokładne szukanie w głównym wątku też z niej korzysta: szuka tylko planów krótszych od najlepszego znanego (przy pierwszym przejściu także równie krótkich, żeby mieć własne warianty), więc dowód, że krótszego planu nie ma, obejmuje także plan wątku pomocniczego. Druga komórka wspólnej pamięci przechowuje najmniejszą liczbę składników, jaką plan może jeszcze mieć; wątki pomocnicze kończą pracę, gdy zrówna się z najlepszym planem, a wszystkie kończą, gdy główny wątek udowodni wynik. Bez izolacji strony (np. inny hosting) wątki działają niezależnie, a wyniki są łączone na końcu. Otwarcie `index.html` bez serwera liczy w jednym wątku.
 
-| Rust (`wasm/src/`) | Dawniej w JS | Rola |
-|---|---|---|
-| `planner.rs` | `searchPlans` w `planner.js` | cała kolejność etapów: szybki przebieg, dokładne szukanie, budowa od celu, wąska wiązka, dowody, inne kombinacje, zakupy, podobne wyniki |
-| `quick.rs` | `searchPlans` w `engine.js` | szybki pierwszy przebieg: drzewa do 5 sztuk i zakup jako ostatnie łączenie |
-| `forward.rs` | `forwardSearch` | dokładne szukanie od zbrojowni (z wąską wiązką) |
-| `reverse.rs` | `reverseSearch`, `shortest` | szukanie od celu, zakupy z ofert i z katalogu |
-| `scarce.rs` | `scarceBound` | oszacowanie z limitem sztuk |
-| `long.rs` | `builder.js` | długie plany (główny wątek i wątki pomocnicze) |
-| `core.rs`, `table.rs` | `closure`, `awayTable` | tabele relaksacji i odległości |
-| `ctx.rs`, `host.rs`, `plan.rs` | – | postęp, wspólna pamięć wątków, plany i ich zapis JSON |
+## Budowa kodu
 
-- `dist/planner.js` przygotowuje dane wejściowe, wywołuje `kz_search` i zamienia plany z Rust (kolejność post-order nad zbrojownią i lista zakupów) z powrotem w obiekty pokazywane na stronie. Każde łączenie jest przy tym jeszcze raz sprawdzane na tabelach R21 w `engine.js`.
-- Częściowe wyniki (etap, liczba stanów, najlepsze plany, najbliższe wyniki, wykluczona liczba łączeń) Rust wysyła na bieżąco przez import `kz_progress`. Wspólną pamięć wątków (`sharedBest`) obsługuje przez `kz_shared`.
-- `npm run build:wasm` tworzy `dist/kernels.wasm` oraz `dist/kernels-bin.js` z tymi samymi bajtami w base64. Dzięki temu planer działa także po otwarciu `index.html` z dysku, gdzie `fetch` nie może wczytać pliku `.wasm`.
-- `dist/builder.js` został usunięty. Wersja JavaScript `closure`/`awayTable` oraz `builder.js` zostały tylko jako wzorce do testów (`tests/reference/`).
-- Bez WebAssembly planer nie działa i pokazuje komunikat o błędzie. Wcześniej w takim przypadku liczyła wersja JavaScript.
+Planer (`wasm/src/`) jest kompilowany do `dist/kernels.wasm`:
+
+| Moduł | Rola |
+|---|---|
+| `planner.rs` | kolejność etapów i podział czasu |
+| `quick.rs` | szybki przebieg |
+| `forward.rs` | dokładne szukanie od zbrojowni i wąska wiązka |
+| `long.rs` | długie plany od celu (główny wątek i wątki pomocnicze) |
+| `reverse.rs` | szukanie od celu, zakupy z ofert i z katalogu |
+| `scarce.rs` | oszacowanie z limitem sztuk |
+| `core.rs`, `table.rs` | tabele relaksacji i odległości do celu |
+| `ctx.rs`, `host.rs`, `plan.rs` | postęp, wspólna pamięć wątków, plany i ich zapis JSON |
+| `lib.rs` | eksporty `kz_*` dla JavaScriptu |
+
+W JavaScripcie (`dist/`) są interfejs (`app.js`), parser zbrojowni, odmiana nazw, reguła łączenia i odkrywanie łączeń (`engine.js`), parser ofert i warstwa przekazująca dane (`planner.js`, `kernels.js`). `planner.js` zamienia plany z Rust (kolejność post-order nad zbrojownią i lista zakupów) w obiekty pokazywane na stronie i każde łączenie sprawdza jeszcze raz na tabelach R21. Częściowe wyniki Rust wysyła na bieżąco przez import `kz_progress`, wspólną pamięć wątków obsługuje przez `kz_shared`. Szczegóły interfejsu w `wasm/README.md`.
+
+Po zmianie kodu Rust:
+
+```
+rustup target add wasm32-unknown-unknown   # jednorazowo
+npm run build:wasm                         # → dist/kernels.wasm i dist/kernels-bin.js
+```
 
 ## Sprawdzenie
 
-`npm test` uruchamia testy macierzy, parsera, odmiany nazw, jakości, zakupów i limitów. Testy planera porównują jego wynik z pełnym przeglądem wszystkich podzbiorów dziewięciu nakryć głowy z listy R21, w tym celów wymagających 5–8 składników. Test Słonecznego Pierścienia odtwarza 20 łączeń na próbce 50 sztuk. Jeśli obok aplikacji znajduje się źródłowa lista 110 przedmiotów, testy sprawdzają także rozpoznanie każdego jej wpisu. Testy planera liczą przez `dist/kernels.wasm`, więc przed `npm test` trzeba go zbudować (`npm run build:wasm`). `tests/kernels.test.cjs` sprawdza przekazywanie tabel i długiego szukania (`kz_long`) przez pamięć WebAssembly (atrapą modułu) i porównuje `closure`/`awayTable` z Rust ze wzorcem w JavaScripcie (`tests/reference/`). `npm run test:rust` uruchamia testy natywne w Rust, w tym `wasm/tests/planner.rs` dla całego planera.
+`npm test` uruchamia testy macierzy, parsera, odmiany nazw, jakości, zakupów i limitów. Testy planera porównują jego wynik z pełnym przeglądem wszystkich podzbiorów dziewięciu nakryć głowy z listy R21, w tym celów wymagających 5–8 składników. Test Słonecznego Pierścienia odtwarza 20 łączeń na próbce 50 sztuk; długie drabinki (40+ łączeń) muszą powstać w limicie 4 s. Jeśli obok aplikacji znajduje się źródłowa lista 110 przedmiotów, testy sprawdzają także rozpoznanie każdego jej wpisu. Testy liczą przez `dist/kernels.wasm`. `tests/kernels.test.cjs` sprawdza przekazywanie danych przez pamięć WebAssembly (atrapą modułu) i porównuje tabele relaksacji z Rust ze wzorcem w JavaScripcie (`tests/reference/`). `npm run test:rust` uruchamia testy natywne w Rust, w tym `wasm/tests/planner.rs` dla całego planera. `node wasm/bench.cjs [ms] [cel]` mierzy planer na 105 klatach z testów.
 
-Pliki aplikacji znajdują się w `dist/`; serwer podglądu to `serve.cjs`. Publikacja statyczna wymaga tylko plików `dist/`. Zmiany w zbrojowni nie są wysyłane do hostingu.
+Pliki aplikacji znajdują się w `dist/`; serwer podglądu to `serve.cjs`. Publikacja statyczna wymaga tylko plików `dist/` (łącznie z `kernels.wasm` i `kernels-bin.js`). Zmiany w zbrojowni nie są wysyłane do hostingu.
 
 ## Do potwierdzenia w grze
 

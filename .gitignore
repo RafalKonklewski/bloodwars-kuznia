@@ -3,3 +3,7 @@ node_modules/
 *.tar.gz
 .DS_Store
 wasm/target/
+
+# Local tooling and armory backups
+/.claude/
+/zbrojownie/

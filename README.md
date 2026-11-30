@@ -89,7 +89,3 @@ npm run build:wasm                         # → dist/kernels.wasm i dist/kernel
 `npm test` uruchamia testy macierzy, parsera, odmiany nazw, jakości, zakupów i limitów. Testy planera porównują jego wynik z pełnym przeglądem wszystkich podzbiorów dziewięciu nakryć głowy z listy R21, w tym celów wymagających 5–8 składników. Test Słonecznego Pierścienia odtwarza 20 łączeń na próbce 50 sztuk; długie drabinki (40+ łączeń) muszą powstać w limicie 4 s. Jeśli obok aplikacji znajduje się źródłowa lista 110 przedmiotów, testy sprawdzają także rozpoznanie każdego jej wpisu. Testy liczą przez `dist/kernels.wasm`. `tests/kernels.test.cjs` sprawdza przekazywanie danych przez pamięć WebAssembly (atrapą modułu) i porównuje tabele relaksacji z Rust ze wzorcem w JavaScripcie (`tests/reference/`). `npm run test:rust` uruchamia testy natywne w Rust, w tym `wasm/tests/planner.rs` dla całego planera. `node wasm/bench.cjs [ms] [cel]` mierzy planer na 105 klatach z testów.
 
 Pliki aplikacji znajdują się w `dist/`; serwer podglądu to `serve.cjs`. Publikacja statyczna wymaga tylko plików `dist/` (łącznie z `kernels.wasm` i `kernels-bin.js`). Zmiany w zbrojowni nie są wysyłane do hostingu.
-
-## Do potwierdzenia w grze
-
-BWpedia w opisie krainy Moria podaje, że łączone przedmioty muszą mieć poziom co najmniej +1. Kuźnia pozwala łączyć także przedmioty +0, tak jak wcześniejsze analizy w tym projekcie. Jeśli gra na R21 odrzuca łączenie przedmiotów +0, plany z takimi składnikami wymagają najpierw ich ulepszenia.

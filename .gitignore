@@ -7,3 +7,4 @@ wasm/target/
 # Local tooling and armory backups
 /.claude/
 /zbrojownie/
+/.openai/
